@@ -4,7 +4,9 @@ import json
 import os
 import shutil
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+
+BOGOTA = timezone(timedelta(hours=-5))
 
 BASE = Path(__file__).resolve().parent
 
@@ -41,8 +43,11 @@ def directorio_usuario():
     return ruta
 
 def guardar_historial(peticion, resultado):
-    registro = {'fecha': datetime.now().astimezone().isoformat(timespec='seconds'),
-                'entrada': peticion, 'resultado': resultado}
+    registro = {
+        'fecha': datetime.now(BOGOTA).isoformat(timespec='seconds'),
+        'entrada': peticion,
+        'resultado': resultado
+    }
     with (directorio_usuario()/'historial.jsonl').open('a', encoding='utf-8') as f:
         f.write(json.dumps(registro, ensure_ascii=False)+'\n')
 
@@ -55,12 +60,18 @@ def leer_historial():
         except json.JSONDecodeError: continue
     return registros
 
+
 def exportar_csv(ruta, datos):
     with Path(ruta).open('w', newline='', encoding='utf-8-sig') as f:
-        writer = csv.writer(f)
-        writer.writerow(['Fila']+datos['columnas'])
-        writer.writerows([i]+[str(v).upper() for v in fila]
-                         for i, fila in enumerate(datos['filas'],1))
+        writer = csv.writer(f, delimiter=';', quoting=csv.QUOTE_MINIMAL)
+
+        writer.writerow(['Fila'] + datos['columnas'])
+
+        writer.writerows(
+            [i] + [str(v).upper() for v in fila]
+            for i, fila in enumerate(datos['filas'], 1)
+        )
+
 
 def ejecutar_casos():
     casos = json.loads((BASE/'tests'/'casos.json').read_text(encoding='utf-8'))
